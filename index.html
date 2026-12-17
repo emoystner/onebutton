@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Cymatics v2</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -218,6 +218,43 @@
     z-index: 161; pointer-events: none;
     min-height: 10px;
     transition: color 0.3s;
+  }
+
+  /* ── Phone layout ── */
+  .bb-btn, #drum-wrap, #files-link, #mic-link { touch-action: manipulation; }
+  @media (max-width: 700px) and (orientation: portrait) {
+    #status { display: none; }
+    #drum-wrap {
+      width: 132px; height: 132px;
+      right: auto; left: 50%; transform: translateX(-50%);
+      bottom: calc(112px + env(safe-area-inset-bottom));
+    }
+    #drum-wrap.press #drum-dimple { transform: scale(0.97); }
+    #drum-zone { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); }
+    #start-hint { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(256px + env(safe-area-inset-bottom)); width: 240px; }
+    .drop-icon { font-size: 11px; }
+    .drop-hint { font-size: 9px; }
+    #files-link, #mic-link {
+      right: auto; left: 50%; transform: translateX(-50%); width: 240px;
+      font-size: 10px; padding: 8px 0;
+    }
+    #files-link { bottom: calc(52px + env(safe-area-inset-bottom)); }
+    #mic-link   { bottom: calc(18px + env(safe-area-inset-bottom)); }
+    #tracklist { display: none !important; }
+    #bottom-bar {
+      left: 12px; right: 12px; transform: none;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      gap: 12px; padding: 10px 14px; border-radius: 40px;
+      background: rgba(255,255,255,0.05);
+    }
+    .bb-btn { width: 44px; height: 44px; flex: 0 0 44px; font-size: 14px; color: rgba(255,255,255,0.5); }
+    #bb-pp {
+      width: 56px; height: 56px; flex-basis: 56px; font-size: 18px;
+      color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.2);
+    }
+    #bb-track { flex: 1; min-width: 0; max-width: none; font-size: 10px; color: rgba(255,255,255,0.45); }
+    #bb-mode, #bb-vol { display: none; }
   }
 </style>
 </head>
@@ -491,6 +528,16 @@ var gBuf=document.createElement('canvas'); gBuf.width=GR; gBuf.height=GR;
 var gCtx=gBuf.getContext('2d');
 var pR=new Float32Array(RES*RES), pG=new Float32Array(RES*RES), pB=new Float32Array(RES*RES);
 var aR=new Float32Array(RES*RES), aG=new Float32Array(RES*RES), aB=new Float32Array(RES*RES);
+// Plate size/position. On phones (narrow + tall) the plate sits higher so the drum and controls fit below it.
+function isMobileLayout() { return W <= 700 && H > W; }
+function plateGeom() {
+  if (isMobileLayout()) {
+    var ps = Math.min(W*0.92, H*0.52);
+    return { ps: ps, cx: W/2, cy: Math.max(ps/2 + 16, H*0.30) };
+  }
+  var ps2 = Math.min(W,H)*0.85;
+  return { ps: ps2, cx: W/2, cy: H/2 };
+}
 function resize() { W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
 resize(); window.addEventListener('resize', resize);
 
@@ -606,6 +653,10 @@ function playTrack(idx) {
   var items=document.querySelectorAll('.track-item');
   for (var i=0;i<items.length;i++) items[i].classList.toggle('active',i===idx);
 
+  // Skip buttons only make sense with more than one track
+  var _multi = playlist.length > 1 ? '' : 'none';
+  document.getElementById('bb-prev').style.display=_multi;
+  document.getElementById('bb-next').style.display=_multi;
   var entry=playlist[idx];
   document.getElementById('bb-track').textContent=entry.name;
   document.getElementById('bb-pp').innerHTML='&#10074;&#10074;';
@@ -781,7 +832,7 @@ function updateParticles() {
   // Organic noise time offset
   var t1=frameCount*0.003, t2=frameCount*0.004, t3=frameCount*0.002;
 
-  var ps=Math.min(W,H)*0.85, sCX=W/2,sCY=H/2,sR=ps/2;
+  var _pg=plateGeom(), ps=_pg.ps, sCX=_pg.cx,sCY=_pg.cy,sR=ps/2;
   if(mSX>0){mBX=(mSX-sCX+sR)/ps*RES;mBY=(mSY-sCY+sR)/ps*RES;}else{mBX=-100;mBY=-100;}
   var mR=RES*0.12, mA=mBX>0&&mBY>0;
 
@@ -924,7 +975,7 @@ function render() {
   renderParticles();
 
   ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
-  var ps=Math.min(W,H)*0.85, cx=W/2, cy=H/2, rad=ps/2;
+  var _pg=plateGeom(), ps=_pg.ps, cx=_pg.cx, cy=_pg.cy, rad=ps/2;
 
   ctx.save();
   ctx.beginPath();ctx.arc(cx,cy,rad,0,PI*2);ctx.clip();
@@ -1024,6 +1075,7 @@ var defaultPreload = new Audio(); defaultPreload.preload = 'auto'; defaultPreloa
 
 function hideStartUI() {
   started=true;
+  setStatus('');
   document.getElementById('start-overlay').classList.add('hidden');
   ['mic-link','files-link'].forEach(function(id){ var el=document.getElementById(id); if(el) el.classList.add('hidden'); });
   bottomBar.style.display='flex';
