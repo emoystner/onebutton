@@ -53,7 +53,13 @@
     color: rgba(255,255,255,0.18);
     cursor: pointer; transition: color 0.3s;
   }
-  #mic-link:hover { color: rgba(255,255,255,0.45); }
+  #mic-link:hover, #files-link:hover { color: rgba(255,255,255,0.45); }
+  #files-link {
+    position: fixed; right: 56px; bottom: 36px; width: 180px; text-align: center;
+    z-index: 161; font-size: 8px; letter-spacing: 3px; text-transform: uppercase;
+    color: rgba(255,255,255,0.18); cursor: pointer; transition: color 0.3s;
+  }
+  #files-link.hidden { display: none; }
   #mic-link.hidden { display: none; }
 
   /* ── Mode flash ── */
@@ -226,8 +232,8 @@
 <div id="start-overlay">
   <input type="file" id="drop-file-input" accept="audio/*" multiple style="display:none">
   <div id="start-hint">
-    <div class="drop-icon">Drop your album on the drum</div>
-    <div class="drop-hint">or click it to select tracks</div>
+    <div class="drop-icon">Click the drum to play</div>
+    <div class="drop-hint">or drop your own album on it</div>
   </div>
   <div id="mic-btn"><div id="mic-label">Use microphone</div></div>
 </div>
@@ -255,6 +261,7 @@
   </svg>
 </div>
 <div id="drum-zone">&nbsp;</div>
+<div id="files-link">or choose your own tracks</div>
 <div id="mic-link">or use microphone</div>
 
 <script>
@@ -959,7 +966,7 @@ function render() {
   }
 
   if(frameCount<60)setStatus('rendering...');
-  else if(frameCount===60&&!started)setStatus('drop an album or use mic');
+  else if(frameCount===60&&!started)setStatus('click the drum to play');
   requestAnimationFrame(render);
 }
 
@@ -1007,10 +1014,26 @@ function beginWithFiles(files) {
   }
   buildPlaylist(files);
   if(playlist.length===0){showError('No audio files found');return;}
+  hideStartUI();
+  playTrack(0);
+}
+
+// ── Default song, ready on page load ──
+var DEFAULT_TRACK = { name: 'The Weight of the Woods (Reprise)', url: 'weight-of-the-woods-reprise.mp3' };
+var defaultPreload = new Audio(); defaultPreload.preload = 'auto'; defaultPreload.src = DEFAULT_TRACK.url;
+
+function hideStartUI() {
   started=true;
   document.getElementById('start-overlay').classList.add('hidden');
-  var _ml=document.getElementById('mic-link'); if(_ml) _ml.classList.add('hidden');
+  ['mic-link','files-link'].forEach(function(id){ var el=document.getElementById(id); if(el) el.classList.add('hidden'); });
   bottomBar.style.display='flex';
+}
+
+function beginWithDefault() {
+  if(started) return;
+  playlist=[{file:null, name:DEFAULT_TRACK.name, url:DEFAULT_TRACK.url}];
+  tracklistEl.innerHTML='';
+  hideStartUI();
   playTrack(0);
 }
 
@@ -1019,10 +1042,7 @@ function beginWithMic() {
   setStatus('requesting mic...');
   initMic().then(function(ok){
     if(!ok){document.getElementById('mic-label').textContent='Mic denied';return;}
-    started=true;
-    document.getElementById('start-overlay').classList.add('hidden');
-    var _ml2=document.getElementById('mic-link'); if(_ml2) _ml2.classList.add('hidden');
-    bottomBar.style.display='flex';
+    hideStartUI();
     document.getElementById('bb-track').textContent='microphone';
     document.getElementById('bb-pp').style.display='none';
     document.getElementById('bb-prev').style.display='none';
@@ -1034,6 +1054,8 @@ function beginWithMic() {
 fileInput.addEventListener('change',function(){if(fileInput.files.length>0)beginWithFiles(fileInput.files);});
 var micLink = document.getElementById('mic-link');
 if (micLink) micLink.addEventListener('click', beginWithMic);
+var filesLink = document.getElementById('files-link');
+if (filesLink) filesLink.addEventListener('click', function(){ fileInput.click(); });
 document.getElementById('bb-pp').addEventListener('click',togglePlay);
 document.getElementById('bb-prev').addEventListener('click',prevTrack);
 document.getElementById('bb-next').addEventListener('click',nextTrack);
@@ -1201,8 +1223,8 @@ drumWrap.addEventListener('mouseup', function(e){
   if (didLongPress) return;
   drumUpdatePointer(e);
   if (!drumInside) return;
-  // Before start: drum is the loader — open file picker
-  if (!started) { fileInput.click(); return; }
+  // Before start: drum plays the default song
+  if (!started) { beginWithDefault(); return; }
   var z = drumZoneFor(drumLastNx, drumLastNy);
   drumSpawnRipple(drumLastNx, drumLastNy, z);
   drumFlashLEDs(z);
